@@ -25,6 +25,15 @@ def validate_order(instrument_token, transaction_type, order_type, product,
     lot_size — for F&O, the instrument's lot size (resolve it via
     instrument_search.resolve_instrument_key(...)['lot_size']). If omitted for an
     F&O token, the multiple check is skipped with a warning.
+
+    An invalid quantity stays in the preview. Choosing another size
+    requires user input, even when the nearest multiple is smaller.
+
+    >>> result = validate_order("NSE_FO|TEST", "BUY", "LIMIT", "I", 9, 5, lot_size=5)
+    >>> result["valid"], result["order_preview"]["quantity"]
+    (False, 9)
+    >>> result["errors"]
+    ['Quantity 9 is not a multiple of lot size 5. Ask the user to choose a valid quantity.']
     """
     errors, warnings = [], []
 
@@ -43,9 +52,8 @@ def validate_order(instrument_token, transaction_type, order_type, product,
         if lot_size:
             lot = int(lot_size)
             if quantity % lot != 0:
-                suggested = max(lot, round(quantity / lot) * lot)
                 errors.append(f"Quantity {quantity} is not a multiple of lot size "
-                              f"{lot}. Use {suggested}.")
+                              f"{lot}. Ask the user to choose a valid quantity.")
         else:
             warnings.append("Lot-size check skipped: pass lot_size from "
                             "instrument_search to verify F&O quantity multiples.")
